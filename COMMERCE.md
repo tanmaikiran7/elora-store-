@@ -1,4 +1,6 @@
-# ÉLORA commerce — phase 1 candidate
+# ÉLORA commerce — development candidate
+
+See [PRODUCTION.md](PRODUCTION.md) for Razorpay test-mode setup, paid hosting estimates and required launch gates.
 
 The public Render service is intentionally unchanged. `demo:application` is a
 read-only preview; the candidate is `commerce:application`. The two entry
@@ -66,7 +68,7 @@ Authentication requests have database-backed rate limits; state-changing
 requests require exact origin and (except registration/login) a session CSRF
 token. Admin roles and customer data ownership are checked server-side.
 
-The candidate can accept real cash-on-delivery orders *only* after activation.
+The candidate can accept real cash-on-delivery orders *only* after activation. Razorpay test checkout is separately configurable; live payment mode requires explicit activation and additional verification.
 Checkout reserves inventory in a transaction, uses a per-customer request
 identifier for idempotency, and stores an order history. Order status changes and
 cancellation/restocking are admin-only; a review requires a delivered order.
@@ -76,8 +78,7 @@ The existing order and product management interface is retained.
 
 - Deploy to a test/staging environment, run the end-to-end checkout journey and
   verify separate customer accounts, permissions, CSRF, expiry and logout.
-- Run the suite using a disposable PostgreSQL instance (local tests currently
-  cover SQLite, not a live PostgreSQL connection).
+- Run the suite using a disposable PostgreSQL instance (see PRODUCTION.md).
 - Review rate limits behind Render's proxy, operational monitoring, database
   backup/restore, secret rotation, password recovery and email verification.
 - Provision the administrator and verify inventory/prices and all real product
@@ -86,9 +87,10 @@ The existing order and product management interface is retained.
 - Confirm fulfillment coverage, shipping rates, taxes, cancellation/refund
   policy, privacy policy, contact/support, and consent workflow before taking
   customer details or orders. Current shipping calculation is provisional.
-- Implement and test a payment provider's checkout, signed server-side payment
-  confirmation, webhook idempotency, refunds and test-mode transactions. No
-  online payment or actual fulfillment is integrated in this phase.
+- Complete genuine Razorpay sandbox checkout tests and merchant activation,
+  implement staff refund reconciliation and operational alerts, and test real
+  fulfillment before enabling live payments. The candidate includes a payment
+  integration, but the mocked tests are not a live provider verification.
 - Add automated PostgreSQL integration testing, durable hosting, accessibility
   and mobile testing, and customer account recovery before opening publicly.
 

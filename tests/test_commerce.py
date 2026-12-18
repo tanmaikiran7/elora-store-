@@ -1,9 +1,11 @@
 import io
+import os
 import json
 import secrets
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import urlparse
 from concurrent.futures import ThreadPoolExecutor
 
 from commerce import Commerce, Database, digest
@@ -47,17 +49,32 @@ class Client:
     def login(self,email,pw=PW):
         return self.call("/api/login",{"email":email,"password":pw})
 
+def isolated_test_db(test):
+    """Only opt into a disposable local PostgreSQL named elora_test."""
+    url=os.getenv("ELORA_TEST_DATABASE_URL","")
+    if not url:
+        tmp=tempfile.TemporaryDirectory()
+        test.addCleanup(tmp.cleanup)
+        return Database(path=Path(tmp.name)/"test.db")
+    parts=urlparse(url)
+    if parts.hostname not in ("localhost","127.0.0.1","::1") or parts.path!="/elora_test":
+        raise RuntimeError("Tests require a disposable localhost elora_test database, never production")
+    schema="elora_test_"+secrets.token_hex(8)
+    db=Database(url=url,schema=schema)
+    def cleanup():
+        with db.connect() as c:
+            c.execute("DROP SCHEMA IF EXISTS "+schema+" CASCADE")
+    test.addCleanup(cleanup)
+    return db
+
 class StoreTests(unittest.TestCase):
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory()
-        self.db=Database(path=Path(self.tmp.name)/"test.db")
+        self.db=isolated_test_db(self)
         self.app=Commerce(self.db,ORIGIN,local=True,orders=True,admin_email=ADMIN,admin_password=PW)
         self.app.initialize()
         with self.db.transaction(write=True) as c:
             self.db.execute(c,"INSERT INTO products(id,name,category,image,description,price,stock) VALUES(?,?,?,?,?,?,?)",PRODUCT)
         self.client=Client(self.app)
-    def tearDown(self):
-        self.tmp.cleanup()
     def test_catalog_health_and_frontend(self):
         self.assertEqual(self.client.call("/health")[0],200)
         self.assertEqual(self.client.call("/api/products")[1][0]["id"],PRODUCT[0])
