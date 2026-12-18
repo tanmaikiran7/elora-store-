@@ -1,0 +1,41 @@
+name: Commerce integration tests
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [commerce-phase-1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: elora_test
+          POSTGRES_PASSWORD: disposable_test_password
+          POSTGRES_DB: elora_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U elora_test -d elora_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r requirements-commerce.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python -m unittest discover -s tests -v
+        env:
+          ELORA_TEST_DATABASE_URL: postgresql://elora_test:disposable_test_password@127.0.0.1:5432/elora_test
+      - run: node --check static/commerce.js
